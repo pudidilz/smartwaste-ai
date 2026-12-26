@@ -2,7 +2,7 @@
 
 Aplikasi web publik berbasis **Deep Learning (Computer Vision)** untuk mengklasifikasikan foto sampah ke dalam **6 kategori** secara *real-time*, lengkap dengan rekomendasi tempat sampah dan estimasi waktu urai.
 
-Model **MobileNetV3-Small** dilatih sendiri menggunakan **PyTorch** pada dataset asli **TrashNet** (2.527 citra), disimpan sebagai bobot `.pt` sekaligus diekspor ke format **`.onnx`** (4,11 MB) agar inferensi di backend **FastAPI + ONNX Runtime** berjalan sangat cepat dan ringan di **Vercel Serverless Functions**.
+Model **MobileNetV3-Small (v2)** dilatih sendiri menggunakan **PyTorch** pada **6.549 citra dunia nyata** (gabungan **TrashNet** 2.527 citra + **Diverse Real-World Waste** 4.022 citra unik dari Hugging Face), disimpan sebagai bobot `.pt` sekaligus diekspor ke format **`.onnx`** (4,11 MB) agar inferensi di backend **FastAPI + ONNX Runtime** berjalan sangat cepat dan ringan di **Vercel Serverless Functions**.
 
 ---
 
@@ -12,33 +12,39 @@ Model **MobileNetV3-Small** dilatih sendiri menggunakan **PyTorch** pada dataset
 
 ---
 
-## 1. Performa & Evaluasi Model
+## 1. Performa & Evaluasi Model (v2)
 
-Model dilatih dengan strategi **Transfer Learning + Fine-Tuning 2 Tahap** (stratified split **80% Train / 10% Val / 10% Test**, `seed=42`, *class weighting* untuk mengatasi ketidakseimbangan kelas `trash`, *label smoothing* `0.05`, `AdamW` + `CosineAnnealingLR`).
+Model dilatih dengan strategi **Transfer Learning + Fine-Tuning 2 Tahap** (stratified split **80% Train / 10% Val / 10% Test**, `seed=42`, *class weighting*, *label smoothing* `0.05`, `AdamW` + `CosineAnnealingLR`, serta augmentasi dunia nyata: `RandomPerspective`, `RandomErasing`, `ColorJitter`, dan `RandomResizedCrop`).
 
 | Metrik | Nilai |
 |---|---|
-| Arsitektur | MobileNetV3-Small (Custom Classification Head) |
-| Dataset | TrashNet (`garythung/trashnet`) — 2.527 citra asli |
-| Pembagian Data | 2.021 Train · 253 Validasi · 253 Test |
-| **Best Validation Accuracy** | **88,54%** |
-| **Test Accuracy** | **89,33%** |
-| **Macro F1-Score** | **87,66%** |
-| **Weighted F1-Score** | **89,34%** |
-| Selisih PyTorch vs ONNX Runtime | `0.000001` (terverifikasi identik) |
+| Arsitektur | MobileNetV3-Small v2 (Custom Classification Head, unfreeze `features[4:]`) |
+| Dataset | TrashNet (2.527) + `omasteam/waste-garbage-management-dataset` (4.022 unik) — **6.549 citra** |
+| Pembagian Data | 5.239 Train · 655 Validasi · 655 Test |
+| **Best Validation Accuracy** | **85,19%** |
+| **Test Accuracy** | **86,72%** *(655 citra uji dunia nyata)* |
+| **Macro F1-Score** | **86,35%** |
+| **Weighted F1-Score** | **86,72%** |
+| Selisih PyTorch vs ONNX Runtime | `0.000002` (terverifikasi identik) |
 | Ukuran Bobot Model | `best_model.pt`: **4,22 MB** · `classifier.onnx`: **4,11 MB** |
-| Durasi Training (CPU) | 1.256 detik (~20,9 menit) |
+| Durasi Training (CPU) | 2.250 detik (~37,5 menit) |
 
-### Metrik per Kelas (Test Set — 253 Citra)
+### Metrik per Kelas (Test Set — 655 Citra)
 
 | Kelas | Precision | Recall | F1-Score | Support |
 |---|---:|---:|---:|---:|
-| Kardus (`cardboard`) | 97,5% | 95,1% | **96,3%** | 41 |
-| Kaca (`glass`) | 84,2% | 96,0% | **89,7%** | 50 |
-| Logam (`metal`) | 92,3% | 87,8% | **90,0%** | 41 |
-| Kertas (`paper`) | 89,8% | 89,8% | **89,8%** | 59 |
-| Plastik (`plastic`) | 90,9% | 81,6% | **86,0%** | 49 |
-| Residu / Umum (`trash`) | 71,4% | 76,9% | **74,1%** | 13 |
+| Kardus (`cardboard`) | 91,5% | 92,4% | **91,9%** | 105 |
+| Kaca (`glass`) | 88,9% | 90,4% | **89,7%** | 115 |
+| Logam (`metal`) | 78,6% | 90,7% | **84,2%** | 97 |
+| Kertas (`paper`) | 86,2% | 89,1% | **87,6%** | 119 |
+| Plastik (`plastic`) | **94,1%** | 78,3% | **85,5%** | 143 |
+| Residu / Umum (`trash`) | 78,2% | 80,3% | **79,2%** | 76 |
+
+### Peningkatan Iterasi Model (v1 → v2)
+Pada versi v1 (TrashNet saja, 2.527 citra latar putih), plastik non-botol sering terdeteksi sebagai `paper` karena bias dataset. Setelah menambahkan **4.022 foto dunia nyata unik** (termasuk **+950 foto plastik beragam**) dan deduplikasi MD5:
+- **Residu / Umum (`trash`) F1-Score** naik dari **74,1% → 79,2%** (data uji naik 5,8× dari 13 → 76 citra).
+- **Plastik Precision** naik dari **90,9% → 94,1%**; dari **143 citra uji plastik**, hanya **1 citra (0,7%)** yang salah diklasifikasikan sebagai **Kertas**.
+- Generalisasi pada foto dengan latar belakang ramai jauh lebih baik dibandingkan TrashNet saja.
 
 ### Visualisasi Training & Confusion Matrix
 
@@ -159,6 +165,7 @@ smartwaste-ai/
 │   ├── styles.css            # Design system responsif + dark/light mode
 │   ├── app.js                # Logika upload, kamera, fetch API, & visualisasi
 │   └── samples/              # 6 foto sampel asli dari test set
+├── download_extra_data.py    # Skrip unduh & deduplikasi data dunia nyata (Hugging Face)
 ├── train.py                  # Skrip unduh dataset, training CNN, evaluasi, & ekspor ONNX
 ├── requirements.txt          # Dependensi produksi ringan (untuk Vercel)
 ├── requirements-train.txt    # Dependensi training lengkap (PyTorch, sklearn, dll.)
@@ -211,5 +218,6 @@ python train.py
 ---
 
 ## Lisensi & Sumber Data
-- Dataset: **TrashNet** oleh Gary Thung & Mindy Yang ([huggingface.co/datasets/garythung/trashnet](https://huggingface.co/datasets/garythung/trashnet)).
+- Dataset 1: **TrashNet** oleh Gary Thung & Mindy Yang ([huggingface.co/datasets/garythung/trashnet](https://huggingface.co/datasets/garythung/trashnet)).
+- Dataset 2: **Waste / Garbage Management Dataset** ([huggingface.co/datasets/omasteam/waste-garbage-management-dataset](https://huggingface.co/datasets/omasteam/waste-garbage-management-dataset)).
 - Backbone Pra-latih: `MobileNetV3-Small` dari `torchvision`.

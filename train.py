@@ -2,7 +2,7 @@
 SmartWaste AI - Training & Ekspor Model Deep Learning (CNN)
 -----------------------------------------------------------
 Arsitektur : MobileNetV3-Small (Transfer Learning + Fine-Tuning 2 Tahap)
-Dataset    : TrashNet (2.527 citra asli, 6 kelas jenis sampah)
+Dataset    : TrashNet (2.527 citra) + Extra Real-World Diverse Waste (Hugging Face)
 Output     :
   - model/best_model.pt       (bobot PyTorch)
   - model/classifier.onnx     (model ONNX single-file untuk inferensi ringan di Vercel)
@@ -38,11 +38,11 @@ from torchvision import models, transforms
 # =========================================================
 SEED = 42
 IMG_SIZE = 224
-BATCH_SIZE = 32
-EPOCHS_STAGE1 = 5   # Freeze backbone, latih classification head
-EPOCHS_STAGE2 = 8   # Fine-tune blok akhir + classification head
-LR_STAGE1 = 1e-3
-LR_STAGE2 = 1.5e-4
+BATCH_SIZE = 64
+EPOCHS_STAGE1 = 3   # Freeze backbone, latih classification head
+EPOCHS_STAGE2 = 6   # Fine-tune lebih dalam agar tekstur plastik non-botol dikenali baik
+LR_STAGE1 = 1.5e-3
+LR_STAGE2 = 2.5e-4
 WEIGHT_DECAY = 1e-4
 
 IMAGENET_MEAN = [0.485, 0.456, 0.406]
@@ -51,6 +51,7 @@ IMAGENET_STD = [0.229, 0.224, 0.225]
 BASE_DIR = Path(__file__).resolve().parent
 DATA_DIR = BASE_DIR / "data"
 RAW_DIR = DATA_DIR / "dataset-resized"
+EXTRA_DIR = DATA_DIR / "extra-diverse"
 ZIP_PATH = DATA_DIR / "dataset-resized.zip"
 MODEL_DIR = BASE_DIR / "model"
 
@@ -157,8 +158,9 @@ def download_and_extract_dataset() -> Path:
     return RAW_DIR
 
 
-def collect_samples(dataset_dir: Path):
+def collect_samples(dataset_dir: Path, extra_dir: Path | None = None):
     paths, labels = [], []
+    source_counts = {"trashnet": 0, "extra_diverse": 0}
     valid_exts = {".jpg", ".jpeg", ".png", ".webp"}
     for idx, cls_name in enumerate(CLASS_ORDER):
         cls_dir = dataset_dir / cls_name
@@ -168,7 +170,15 @@ def collect_samples(dataset_dir: Path):
             if img_path.suffix.lower() in valid_exts:
                 paths.append(str(img_path))
                 labels.append(idx)
-    return paths, labels
+                source_counts["trashnet"] += 1
+
+        if extra_dir and (extra_dir / cls_name).exists():
+            for img_path in sorted((extra_dir / cls_name).iterdir()):
+                if img_path.suffix.lower() in valid_exts:
+                    paths.append(str(img_path))
+                    labels.append(idx)
+                    source_counts["extra_diverse"] += 1
+    return paths, labels, source_counts
 
 
 class WasteDataset(Dataset):
@@ -188,14 +198,18 @@ class WasteDataset(Dataset):
 
 
 def build_transforms():
+    # Augmentasi kuat agar model fokus pada tekstur material (plastik mengilap vs kertas matte),
+    # bukan sekadar menghafal siluet botol di latar putih.
     train_tf = transforms.Compose([
-        transforms.RandomResizedCrop(IMG_SIZE, scale=(0.72, 1.0), ratio=(0.85, 1.15)),
+        transforms.RandomResizedCrop(IMG_SIZE, scale=(0.55, 1.0), ratio=(0.8, 1.25)),
         transforms.RandomHorizontalFlip(p=0.5),
-        transforms.RandomVerticalFlip(p=0.1),
-        transforms.RandomRotation(degrees=18),
-        transforms.ColorJitter(brightness=0.22, contrast=0.22, saturation=0.2, hue=0.04),
+        transforms.RandomVerticalFlip(p=0.15),
+        transforms.RandomRotation(degrees=22),
+        transforms.RandomPerspective(distortion_scale=0.18, p=0.25),
+        transforms.ColorJitter(brightness=0.3, contrast=0.3, saturation=0.28, hue=0.06),
         transforms.ToTensor(),
         transforms.Normalize(mean=IMAGENET_MEAN, std=IMAGENET_STD),
+        transforms.RandomErasing(p=0.2, scale=(0.02, 0.14)),
     ])
     eval_tf = transforms.Compose([
         transforms.Resize(256),
@@ -294,7 +308,7 @@ def save_confusion_matrix(cm: np.ndarray, class_labels: list[str], output_path: 
         yticks=np.arange(len(class_labels)),
         xticklabels=class_labels,
         yticklabels=class_labels,
-        title="Confusion Matrix - Test Set (TrashNet)",
+        title="Confusion Matrix - Test Set (TrashNet + Diverse Waste)",
         ylabel="Label Aktual",
         xlabel="Label Prediksi",
     )
@@ -352,8 +366,8 @@ def main():
     print(f"[INFO] Device training: {device}")
 
     dataset_dir = download_and_extract_dataset()
-    paths, labels = collect_samples(dataset_dir)
-    print(f"[INFO] Total citra ditemukan: {len(paths)} across {len(CLASS_ORDER)} kelas")
+    paths, labels, source_counts = collect_samples(dataset_dir, EXTRA_DIR if EXTRA_DIR.exists() else None)
+    print(f"[INFO] Total citra ditemukan: {len(paths)} across {len(CLASS_ORDER)} kelas | sources={source_counts}")
 
     # Split stratified: 80% Train, 10% Val, 10% Test
     train_p, temp_p, train_y, temp_y = train_test_split(
@@ -404,10 +418,10 @@ def main():
             best_val_acc = va_acc
             best_state = {k: v.cpu().clone() for k, v in model.state_dict().items()}
 
-    # ---- Tahap 2: Fine-tune blok akhir backbone + classification head ----
+    # ---- Tahap 2: Fine-tune lebih dalam backbone + classification head ----
     print("\n=== TAHAP 2: Fine-Tuning Blok Akhir MobileNetV3-Small ===")
     for i, block in enumerate(model.features):
-        unfreeze = i >= 6  # unfreeze separuh akhir feature extractor
+        unfreeze = i >= 4  # unfreeze lebih dalam untuk adaptasi tekstur plastik dunia nyata
         for p in block.parameters():
             p.requires_grad = unfreeze
 
@@ -474,9 +488,10 @@ def main():
     # Simpan metadata JSON untuk dipakai langsung oleh backend API & UI
     train_seconds = round(time.time() - t_start, 1)
     metadata = {
-        "model_name": "SmartWaste AI (MobileNetV3-Small Fine-Tuned)",
+        "model_name": "SmartWaste AI v2 (MobileNetV3-Small Fine-Tuned)",
         "architecture": "mobilenet_v3_small",
-        "dataset": "TrashNet (garythung/trashnet)",
+        "dataset": "TrashNet + Diverse Real-World Waste (omasteam/waste-garbage-management-dataset)",
+        "source_counts": source_counts,
         "total_images": len(paths),
         "split_counts": {"train": len(train_p), "val": len(val_p), "test": len(test_p)},
         "epochs": {"stage1_frozen": EPOCHS_STAGE1, "stage2_finetune": EPOCHS_STAGE2},
