@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SmartWaste AI — Klasifikasi Jenis Sampah Berbasis Deep Learning</title>
+  <meta
+    name="description"
+    content="Aplikasi web publik berbasis Deep Learning (CNN MobileNetV3-Small + ONNX Runtime + FastAPI) untuk klasifikasi 6 jenis sampah secara real-time."
+  />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <!-- Header / Navigasi -->
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a href="#top" class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M7 19H4.815a1.83 1.83 0 0 1-1.57-.881 1.785 1.785 0 0 1-.004-1.784L7.196 9.5" />
+            <path d="M11 19h8.2a1.8 1.8 0 0 0 1.55-.89 1.76 1.76 0 0 0 0-1.78L17.4 10.6" />
+            <path d="m14 16-3 3 3 3" />
+            <path d="M8.293 13.596 7.196 9.5 3.1 10.598" />
+            <path d="m9.344 5.811 1.093-1.892A1.83 1.83 0 0 1 11.985 3a1.784 1.784 0 0 1 1.546.888l3.943 6.843" />
+            <path d="m13.378 9.633 4.096 1.098 1.097-4.096" />
+          </svg>
+        </span>
+        <span class="brand-text">
+          <strong>SmartWaste AI</strong>
+          <small>CNN · ONNX · FastAPI</small>
+        </span>
+      </a>
+
+      <nav class="nav-links" aria-label="Navigasi utama">
+        <a href="#klasifikasi">Klasifikasi</a>
+        <a href="#performa">Performa Model</a>
+        <a href="#arsitektur">Arsitektur</a>
+      </nav>
+
+      <div class="topbar-actions">
+        <span class="status-pill" id="apiStatus" title="Status koneksi backend FastAPI">
+          <span class="dot"></span>
+          <span class="status-text">Memeriksa API…</span>
+        </span>
+        <button class="icon-btn" id="themeToggle" type="button" aria-label="Ganti tema gelap atau terang" title="Ganti tema">
+          <svg class="icon-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+          </svg>
+          <svg class="icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- Hero Ringkas -->
+    <section class="hero">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <div class="eyebrow">Deep Learning · Computer Vision · Real-Time Inference</div>
+          <h1>Kenali jenis sampah dari satu foto dalam hitungan milidetik.</h1>
+          <p class="hero-sub">
+            Unggah foto atau gunakan kamera langsung. Model <strong>MobileNetV3-Small</strong> yang dilatih sendiri
+            pada 2.527 citra <em>TrashNet</em> mengklasifikasikan sampah ke 6 kategori dan merekomendasikan cara pemilahan yang tepat.
+          </p>
+        </div>
+        <div class="hero-stats" id="heroStats">
+          <div class="stat-item">
+            <span class="stat-value" id="statAcc">—</span>
+            <span class="stat-label">Akurasi Test</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-value" id="statClasses">6</span>
+            <span class="stat-label">Kelas Sampah</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-value" id="statSize">—</span>
+            <span class="stat-label">Ukuran ONNX</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Workspace Klasifikasi -->
+    <section class="section" id="klasifikasi">
+      <div class="container workspace-grid">
+        <!-- Panel Kiri: Input -->
+        <div class="panel input-panel">
+          <div class="panel-header">
+            <h2>1. Masukkan Citra Sampah</h2>
+            <div class="input-mode-tabs" role="tablist">
+              <button class="tab-btn active" id="tabUpload" type="button" role="tab" aria-selected="true">Upload File</button>
+              <button class="tab-btn" id="tabCamera" type="button" role="tab" aria-selected="false">Kamera</button>
+            </div>
+          </div>
+
+          <!-- Dropzone Upload -->
+          <div id="uploadPane">
+            <label class="dropzone" id="dropzone" for="fileInput">
+              <input id="fileInput" type="file" accept="image/jpeg,image/png,image/webp,image/bmp" hidden />
+
+              <div class="dropzone-empty" id="dropzoneEmpty">
+                <div class="upload-icon" aria-hidden="true">
+                  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                    <polyline points="17 8 12 3 7 8" />
+                    <line x1="12" y1="3" x2="12" y2="15" />
+                  </svg>
+                </div>
+                <p class="drop-title">Tarik &amp; lepas gambar di sini</p>
+                <p class="drop-hint">atau <span>pilih file dari perangkat</span> · JPG, PNG, WEBP (maks. 10 MB)</p>
+              </div>
+
+              <div class="preview-wrapper hidden" id="previewWrapper">
+                <img id="previewImage" alt="Pratinjau gambar sampah" />
+                <button type="button" class="btn-clear" id="clearImageBtn" title="Ganti gambar">✕</button>
+              </div>
+            </label>
+          </div>
+
+          <!-- Camera Pane -->
+          <div id="cameraPane" class="hidden">
+            <div class="camera-box">
+              <video id="cameraVideo" autoplay playsinline muted></video>
+              <canvas id="cameraCanvas" hidden></canvas>
+              <div class="camera-placeholder" id="cameraPlaceholder">
+                <p>Klik tombol di bawah untuk mengaktifkan kamera perangkat.</p>
+              </div>
+            </div>
+            <div class="camera-controls">
+              <button type="button" class="btn btn-secondary" id="startCameraBtn">Aktifkan Kamera</button>
+              <button type="button" class="btn btn-primary hidden" id="captureBtn">Ambil Foto</button>
+              <button type="button" class="btn btn-ghost hidden" id="stopCameraBtn">Matikan</button>
+            </div>
+          </div>
+
+          <!-- Tombol Prediksi -->
+          <div class="action-row">
+            <button type="button" class="btn btn-primary btn-lg" id="predictBtn" disabled>
+              <span class="btn-spinner hidden" id="predictSpinner"></span>
+              <span id="predictBtnText">Klasifikasi Sekarang</span>
+            </button>
+          </div>
+
+          <!-- Gambar Error -->
+          <div class="alert-error hidden" id="errorBox" role="alert"></div>
+
+          <!-- Sampel Cepat -->
+          <div class="samples-section">
+            <div class="samples-header">
+              <span>Coba gambar sampel (dari test set)</span>
+            </div>
+            <div class="samples-grid" id="samplesGrid">
+              <button type="button" class="sample-card" data-sample="/samples/cardboard.jpg" data-name="sampel-kardus.jpg">
+                <img src="/samples/cardboard.jpg" alt="Sampel Kardus" loading="lazy" />
+                <span>Kardus</span>
+              </button>
+              <button type="button" class="sample-card" data-sample="/samples/glass.jpg" data-name="sampel-kaca.jpg">
+                <img src="/samples/glass.jpg" alt="Sampel Kaca" loading="lazy" />
+                <span>Kaca</span>
+              </button>
+              <button type="button" class="sample-card" data-sample="/samples/metal.jpg" data-name="sampel-logam.jpg">
+                <img src="/samples/metal.jpg" alt="Sampel Logam" loading="lazy" />
+                <span>Logam</span>
+              </button>
+              <button type="button" class="sample-card" data-sample="/samples/paper.jpg" data-name="sampel-kertas.jpg">
+                <img src="/samples/paper.jpg" alt="Sampel Kertas" loading="lazy" />
+                <span>Kertas</span>
+              </button>
+              <button type="button" class="sample-card" data-sample="/samples/plastic.jpg" data-name="sampel-plastik.jpg">
+                <img src="/samples/plastic.jpg" alt="Sampel Plastik" loading="lazy" />
+                <span>Plastik</span>
+              </button>
+              <button type="button" class="sample-card" data-sample="/samples/trash.jpg" data-name="sampel-residu.jpg">
+                <img src="/samples/trash.jpg" alt="Sampel Residu" loading="lazy" />
+                <span>Residu</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Panel Kanan: Hasil Prediksi -->
+        <div class="panel result-panel">
+          <div class="panel-header">
+            <h2>2. Hasil Analisis Model</h2>
+            <span class="timing-badge hidden" id="timingBadge"></span>
+          </div>
+
+          <!-- State Awal -->
+          <div class="result-empty" id="resultEmpty">
+            <div class="empty-illustration" aria-hidden="true">
+              <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="3" width="18" height="18" rx="3" />
+                <circle cx="9" cy="9" r="2" />
+                <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" />
+              </svg>
+            </div>
+            <h3>Menunggu input gambar</h3>
+            <p>Unggah foto sampah atau klik salah satu gambar sampel di samping untuk melihat hasil inferensi CNN secara real-time.</p>
+          </div>
+
+          <!-- State Hasil -->
+          <div class="result-content hidden" id="resultContent">
+            <div class="verdict-card" id="verdictCard">
+              <div class="verdict-main">
+                <span class="category-tag" id="verdictCategory"></span>
+                <h3 class="verdict-title" id="verdictLabel">—</h3>
+                <p class="verdict-bin" id="verdictBin"></p>
+              </div>
+              <div class="confidence-ring-wrap" aria-label="Tingkat keyakinan model">
+                <svg class="confidence-ring" viewBox="0 0 100 100">
+                  <circle class="ring-bg" cx="50" cy="50" r="42"></circle>
+                  <circle class="ring-fg" id="ringFg" cx="50" cy="50" r="42"></circle>
+                </svg>
+                <div class="confidence-text">
+                  <strong id="verdictConfidence">0%</strong>
+                  <span>Confidence</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="eco-grid">
+              <div class="eco-card">
+                <span class="eco-label">Panduan Pemilahan</span>
+                <p id="verdictTip">—</p>
+              </div>
+              <div class="eco-meta">
+                <div>
+                  <span class="eco-label">Estimasi Terurai</span>
+                  <strong id="verdictDecomp">—</strong>
+                </div>
+                <div>
+                  <span class="eco-label">Metadata Citra</span>
+                  <strong id="verdictImageMeta">—</strong>
+                </div>
+              </div>
+            </div>
+
+            <div class="prob-section">
+              <div class="prob-header">
+                <h4>Distribusi Probabilitas (Softmax)</h4>
+                <span>6 Kelas</span>
+              </div>
+              <div class="prob-bars" id="probBars"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Riwayat Prediksi Sesi -->
+      <div class="container history-wrap hidden" id="historySection">
+        <div class="history-header">
+          <h3>Riwayat Prediksi Sesi Ini</h3>
+          <button type="button" class="btn-text" id="clearHistoryBtn">Hapus riwayat</button>
+        </div>
+        <div class="history-list" id="historyList"></div>
+      </div>
+    </section>
+
+    <!-- Performa Model -->
+    <section class="section section-muted" id="performa">
+      <div class="container">
+        <div class="section-head">
+          <div class="eyebrow">Transparansi Evaluasi</div>
+          <h2>Performa Model pada Test Set</h2>
+          <p>Metrik berikut dihitung langsung dari 10% data uji (test set) yang tidak pernah dilihat model selama proses training.</p>
+        </div>
+
+        <div class="metrics-strip" id="metricsStrip">
+          <div class="metric-box">
+            <span class="m-label">Test Accuracy</span>
+            <strong class="m-val" id="mTestAcc">—</strong>
+          </div>
+          <div class="metric-box">
+            <span class="m-label">Best Val Accuracy</span>
+            <strong class="m-val" id="mValAcc">—</strong>
+          </div>
+          <div class="metric-box">
+            <span class="m-label">Macro F1-Score</span>
+            <strong class="m-val" id="mMacroF1">—</strong>
+          </div>
+          <div class="metric-box">
+            <span class="m-label">Dataset Total</span>
+            <strong class="m-val" id="mDataset">—</strong>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="metrics-table">
+            <thead>
+              <tr>
+                <th>Kelas Sampah</th>
+                <th>Kategori Tong</th>
+                <th>Precision</th>
+                <th>Recall</th>
+                <th>F1-Score</th>
+                <th>Support (Uji)</th>
+              </tr>
+            </thead>
+            <tbody id="perClassTableBody">
+              <tr><td colspan="6" class="table-loading">Memuat data evaluasi model…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Arsitektur Sistem & Alur Jaringan -->
+    <section class="section" id="arsitektur">
+      <div class="container">
+        <div class="section-head">
+          <div class="eyebrow">Jaringan &amp; Sistem</div>
+          <h2>Arsitektur Sistem &amp; Alur Request HTTP</h2>
+          <p>Bagaimana satu klik tombol dari browser pengguna diproses menjadi prediksi AI secara global melalui HTTPS.</p>
+        </div>
+
+        <div class="pipeline-grid">
+          <div class="pipe-step">
+            <span class="step-num">01</span>
+            <h3>Browser Client</h3>
+            <p>Antarmuka HTML/CSS/JS mengirim gambar melalui <code>fetch()</code> menggunakan <code>HTTP POST multipart/form-data</code> ke <code>/api/predict</code> via HTTPS.</p>
+          </div>
+          <div class="pipe-step">
+            <span class="step-num">02</span>
+            <h3>Vercel Edge &amp; FastAPI</h3>
+            <p>Edge CDN meneruskan request ke serverless Python backend (<code>api/index.py</code>) yang memvalidasi ekstensi, ukuran, dan integritas citra.</p>
+          </div>
+          <div class="pipe-step">
+            <span class="step-num">03</span>
+            <h3>Preprocessing Pillow/NumPy</h3>
+            <p>Citra di-resize (sisi pendek 256 px), di-crop tengah ke <code>224×224</code>, dinormalisasi dengan mean/std ImageNet, lalu dibentuk menjadi tensor <code>(1,3,224,224)</code>.</p>
+          </div>
+          <div class="pipe-step">
+            <span class="step-num">04</span>
+            <h3>ONNX Runtime &amp; Respons JSON</h3>
+            <p>Model <code>classifier.onnx</code> (hasil ekspor MobileNetV3-Small PyTorch) menghitung logits, dikonversi via Softmax, dan dikembalikan sebagai JSON terstruktur.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div>
+        <strong>SmartWaste AI</strong> · Model Deep Learning MobileNetV3-Small dilatih pada dataset TrashNet.
+      </div>
+      <div class="footer-note">
+        Deployment: FastAPI + ONNX Runtime · Vercel Ready
+      </div>
+    </div>
+  </footer>
+
+  <script src="/app.js"></script>
+</body>
+</html>

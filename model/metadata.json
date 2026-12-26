@@ -1,0 +1,253 @@
+{
+  "model_name": "SmartWaste AI (MobileNetV3-Small Fine-Tuned)",
+  "architecture": "mobilenet_v3_small",
+  "dataset": "TrashNet (garythung/trashnet)",
+  "total_images": 2527,
+  "split_counts": {
+    "train": 2021,
+    "val": 253,
+    "test": 253
+  },
+  "epochs": {
+    "stage1_frozen": 5,
+    "stage2_finetune": 8
+  },
+  "img_size": 224,
+  "mean": [
+    0.485,
+    0.456,
+    0.406
+  ],
+  "std": [
+    0.229,
+    0.224,
+    0.225
+  ],
+  "class_names": [
+    "cardboard",
+    "glass",
+    "metal",
+    "paper",
+    "plastic",
+    "trash"
+  ],
+  "classes": {
+    "cardboard": {
+      "label": "Kardus",
+      "category": "Anorganik - Dapat Didaur Ulang",
+      "bin_color": "#2563eb",
+      "bin_name": "Tong Biru (Kertas & Kardus)",
+      "recyclable": true,
+      "eco_tip": "Lipat atau pipihkan kardus hingga rata dan pastikan tetap kering sebelum diserahkan ke bank sampah atau pengepul.",
+      "decomposition": "2 bulan"
+    },
+    "glass": {
+      "label": "Kaca",
+      "category": "Anorganik - Dapat Didaur Ulang",
+      "bin_color": "#059669",
+      "bin_name": "Tong Hijau (Kaca)",
+      "recyclable": true,
+      "eco_tip": "Bilas botol atau wadah kaca terlebih dahulu. Pisahkan tutup logam/plastik dan bungkus pecahan kaca agar aman.",
+      "decomposition": "1.000.000+ tahun"
+    },
+    "metal": {
+      "label": "Logam",
+      "category": "Anorganik - Dapat Didaur Ulang",
+      "bin_color": "#d97706",
+      "bin_name": "Tong Kuning (Logam & Kaleng)",
+      "recyclable": true,
+      "eco_tip": "Kosongkan, bilas, dan remukkan kaleng minuman untuk menghemat ruang penyimpanan sebelum didaur ulang.",
+      "decomposition": "50 - 500 tahun"
+    },
+    "paper": {
+      "label": "Kertas",
+      "category": "Anorganik - Dapat Didaur Ulang",
+      "bin_color": "#2563eb",
+      "bin_name": "Tong Biru (Kertas & Kardus)",
+      "recyclable": true,
+      "eco_tip": "Pisahkan kertas bersih dari kertas berminyak atau basah. Kertas bekas yang kering bernilai tinggi untuk daur ulang pulp.",
+      "decomposition": "2 - 6 minggu"
+    },
+    "plastic": {
+      "label": "Plastik",
+      "category": "Anorganik - Dapat Didaur Ulang",
+      "bin_color": "#ea580c",
+      "bin_name": "Tong Kuning/Oranye (Plastik)",
+      "recyclable": true,
+      "eco_tip": "Cek kode resin daur ulang (PET/HDPE), bilas sisa makanan/minuman, lalu remukkan botol sebelum dibuang ke tong daur ulang.",
+      "decomposition": "450 - 1.000 tahun"
+    },
+    "trash": {
+      "label": "Residu / Umum",
+      "category": "Residu - Sulit Didaur Ulang",
+      "bin_color": "#64748b",
+      "bin_name": "Tong Abu-abu (Residu)",
+      "recyclable": false,
+      "eco_tip": "Sampah residu umumnya tercampur atau terkontaminasi sehingga sulit didaur ulang. Kurangi penggunaannya atau buang ke tempat sampah umum.",
+      "decomposition": "Bervariasi (puluhan tahun)"
+    }
+  },
+  "metrics": {
+    "best_val_accuracy": 0.8854,
+    "test_accuracy": 0.8933,
+    "test_loss": 0.5882,
+    "macro_f1": 0.8766,
+    "weighted_f1": 0.8934,
+    "per_class": {
+      "cardboard": {
+        "precision": 0.975,
+        "recall": 0.9512,
+        "f1_score": 0.963,
+        "support": 41
+      },
+      "glass": {
+        "precision": 0.8421,
+        "recall": 0.96,
+        "f1_score": 0.8972,
+        "support": 50
+      },
+      "metal": {
+        "precision": 0.9231,
+        "recall": 0.878,
+        "f1_score": 0.9,
+        "support": 41
+      },
+      "paper": {
+        "precision": 0.8983,
+        "recall": 0.8983,
+        "f1_score": 0.8983,
+        "support": 59
+      },
+      "plastic": {
+        "precision": 0.9091,
+        "recall": 0.8163,
+        "f1_score": 0.8602,
+        "support": 49
+      },
+      "trash": {
+        "precision": 0.7143,
+        "recall": 0.7692,
+        "f1_score": 0.7407,
+        "support": 13
+      }
+    },
+    "confusion_matrix": [
+      [
+        39,
+        1,
+        0,
+        1,
+        0,
+        0
+      ],
+      [
+        0,
+        48,
+        0,
+        1,
+        1,
+        0
+      ],
+      [
+        1,
+        3,
+        36,
+        0,
+        1,
+        0
+      ],
+      [
+        0,
+        1,
+        2,
+        53,
+        2,
+        1
+      ],
+      [
+        0,
+        4,
+        1,
+        1,
+        40,
+        3
+      ],
+      [
+        0,
+        0,
+        0,
+        3,
+        0,
+        10
+      ]
+    ],
+    "onnx_max_diff": 1e-06
+  },
+  "history": {
+    "train_loss": [
+      1.3287,
+      0.9833,
+      0.9329,
+      0.852,
+      0.8377,
+      0.8181,
+      0.7334,
+      0.6755,
+      0.6345,
+      0.6094,
+      0.5905,
+      0.5861,
+      0.5695
+    ],
+    "val_loss": [
+      1.0113,
+      0.8818,
+      0.8212,
+      0.8329,
+      0.8272,
+      0.7653,
+      0.7243,
+      0.6907,
+      0.6795,
+      0.6681,
+      0.6548,
+      0.6507,
+      0.6491
+    ],
+    "train_acc": [
+      0.5473,
+      0.7051,
+      0.7249,
+      0.7719,
+      0.7739,
+      0.7734,
+      0.8278,
+      0.8476,
+      0.8684,
+      0.8822,
+      0.8837,
+      0.8867,
+      0.8892
+    ],
+    "val_acc": [
+      0.6838,
+      0.7668,
+      0.7945,
+      0.7945,
+      0.7945,
+      0.8498,
+      0.8538,
+      0.8656,
+      0.8735,
+      0.8854,
+      0.8735,
+      0.8775,
+      0.8735
+    ]
+  },
+  "model_sizes_mb": {
+    "pt": 4.22,
+    "onnx": 4.11
+  },
+  "train_duration_seconds": 1256.0
+}
