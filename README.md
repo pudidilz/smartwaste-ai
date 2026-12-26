@@ -7,8 +7,8 @@ Model **MobileNetV3-Small** dilatih sendiri menggunakan **PyTorch** pada dataset
 ---
 
 ## Live Demo & Repository
-- **Website Publik (Vercel HTTPS):** `https://<nama-proyek-anda>.vercel.app` *(isi setelah deploy ke Vercel)*
-- **Repository GitHub:** `https://github.com/<username>/smartwaste-ai` *(isi setelah push ke GitHub)*
+- **Website Publik (Vercel HTTPS):** https://smartwaste-ai-zeta.vercel.app
+- **Repository GitHub:** https://github.com/pudidilz/smartwaste-ai
 
 ---
 
@@ -133,12 +133,12 @@ outputs = session.run(None, {input_name: input_tensor})
 probs = softmax(outputs[0][0])
 ```
 
-### C. Routing REST API (`api/index.py`) & Rewrite Vercel (`vercel.json`)
+### C. Routing REST API (`api/index.py`) & Deployment Vercel (`vercel.json`)
 - `@app.get("/api/health")` — Health check API & model.
 - `@app.get("/api/model-info")` — Mengirim metadata dan metrik evaluasi model.
 - `@app.post("/api/predict")` — Validasi file, *preprocessing*, inferensi ONNX, dan format respons JSON.
 - Pada mode lokal, `app.mount("/", StaticFiles(directory=str(PUBLIC_DIR), html=True))` melayani folder `public/`.
-- Pada Vercel, `vercel.json` mengarahkan `/api/(.*)` ke `/api/index`, sementara file dalam `public/` disajikan langsung oleh CDN.
+- Pada Vercel, preset FastAPI *zero-config* otomatis meneruskan seluruh rute `/api/*` (dengan path asli utuh) ke `api/index.py`, sementara file di `public/` disajikan langsung oleh Edge CDN.
 
 ---
 

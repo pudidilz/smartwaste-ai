@@ -5,11 +5,5 @@
       "maxDuration": 60,
       "excludeFiles": "{data/**,train.py,requirements-train.txt,model/best_model.pt,model/*.png,README.md}"
     }
-  },
-  "rewrites": [
-    {
-      "source": "/api/(.*)",
-      "destination": "/api/index"
-    }
-  ]
+  }
 }
